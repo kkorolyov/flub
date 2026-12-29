@@ -29,6 +29,23 @@ import static java.util.stream.Collectors.toSet;
 public final class Graph<T, E> implements Iterable<Node<T, E>> {
 	private final Map<T, Node<T, E>> nodes = new HashMap<>();
 
+	/** Creates an empty graph. */
+	public Graph() {}
+
+	/**
+	 * Copies the nodes and connections of {@code source} into an independent graph.
+	 * Node values and edge metadata are shared by reference.
+	 * @param source graph to copy
+	 */
+	public Graph(Graph<? extends T, ? extends E> source) {
+		for (Node<? extends T, ? extends E> node : source) {
+			Node<T, E> copy = computeIfAbsent(node.getValue());
+			for (Node.RelatedNode<? extends T, ? extends E> relation : node.getOutboundRelations()) {
+				copy.addEdge(computeIfAbsent(relation.getNode().getValue()), relation.getEdge());
+			}
+		}
+	}
+
 	/**
 	 * @param value value to check
 	 * @return whether this graph contains {@code value}
@@ -285,10 +302,7 @@ public final class Graph<T, E> implements Iterable<Node<T, E>> {
 		 * @param outbounds outbound nodes with connection metadata to connect to this node
 		 */
 		private void addEdges(Map<Node<T, E>, ? extends E> outbounds) {
-			outbounds.forEach((outbound, edge) -> {
-				this.outbounds.put(outbound, new RelatedNode<>(outbound, edge));
-				outbound.inbounds.put(this, new RelatedNode<>(this, edge));
-			});
+			outbounds.forEach(this::addEdge);
 		}
 		/**
 		 * Adds outbound edges from this node to each node in {@code outbounds} and inbound edges from each node in {@code outbounds} to this node.
@@ -296,9 +310,12 @@ public final class Graph<T, E> implements Iterable<Node<T, E>> {
 		 */
 		private void addEdges(Iterable<Node<T, E>> outbounds) {
 			for (Node<T, E> outbound : outbounds) {
-				this.outbounds.put(outbound, new RelatedNode<>(outbound, null));
-				outbound.inbounds.put(this, new RelatedNode<>(this, null));
+				addEdge(outbound, null);
 			}
+		}
+		private void addEdge(Node<T, E> outbound, E edge) {
+			outbounds.put(outbound, new RelatedNode<>(outbound, edge));
+			outbound.inbounds.put(this, new RelatedNode<>(this, edge));
 		}
 
 		/**
